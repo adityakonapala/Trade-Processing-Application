@@ -23,4 +23,9 @@ object Serialization {
   def resobjtojson(data:TradeResponse):String={
     mapper.writeValueAsString(data)
   }
+
+  // json --> obj for trade response
+  def jsonToResponse(data: String): TradeResponse = {
+    mapper.readValue(data, classOf[TradeResponse])
+  }
 }

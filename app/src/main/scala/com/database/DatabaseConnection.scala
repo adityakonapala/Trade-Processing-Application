@@ -10,7 +10,8 @@ object DatabaseConnection {
       "databaseName=master;" +
       "integratedSecurity=true;" +
       "encrypt=true;" +
-      "trustServerCertificate=true;"
+      "trustServerCertificate=true;"+
+      "useBulkCopyForBatchInsert=true;"
 
   // database creation and connection  it creat the database if not exists. If exists it will use it
   def dbConnection(): Unit = {
@@ -67,6 +68,7 @@ object DatabaseConnection {
 
     val mydb = DriverManager.getConnection(url.replace("master", "TradeDetails"))
     try {
+      mydb.setAutoCommit(false)
       val query =
         """
           INSERT INTO Trades
@@ -74,7 +76,7 @@ object DatabaseConnection {
           VALUES (?, ?, ?, ?, ?, ?)
         """
       val ps = mydb.prepareStatement(query)
-
+       mydb.setAutoCommit(false)
       try {
         trades.foreach { trade =>
           ps.setString(1, trade.tradeId)
@@ -85,18 +87,8 @@ object DatabaseConnection {
           ps.setString(6, trade.status)
           ps.addBatch()
         }
-
         val counts = ps.executeBatch()
-        print("*"*13)
-        print("Trades insertion Summary")
-        println("*"*13)
-        println(s"Total Valid Trades    :${trades.size}")
-        println(s"Successfully Inserted :${counts.count(_ > 0)}")
-        println(s"Duplicate trades      :${counts.count(_==0)}")
-        println(s"Failed trades         :${counts.count(_<0)}")
-        println("*"*50)
-        println("The Responses of Published Trades ..........")
-        println("*"*50)
+        mydb.commit()
         trades.zip(counts).map { case (trade, count) =>
           if (count > 0) {
             TradeResponse(trade.tradeId, "SUCCESS", "Trade successfully inserted")
@@ -104,7 +96,6 @@ object DatabaseConnection {
             TradeResponse(trade.tradeId, "DUPLICATE", "Trade ID already exists")
           }
         }
-
       } catch {
         case e: Exception =>
           println(s"${e.getMessage}")

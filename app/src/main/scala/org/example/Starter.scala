@@ -1,15 +1,16 @@
 package org.example
 
-import com.database.DatabaseConnection
+import com.database.DatabaseConnection.getdata
 import com.model.Trade
 import com.model.Trade.sampleTrades
-
+import com.service.CsvTradeReader
+import java.nio.file.{Files, Path, Paths}
 import scala.io.StdIn
 import scala.util.Random
 object Starter {
 
   // this is the ui the user will see in while run the project
-  def starter():List[Trade]={
+  def starter():Iterator[List[Trade]]={
     println("=" * 50)
     println("     Welcome To Trade Processing Application     ")
     println("-" * 50)
@@ -17,13 +18,25 @@ object Starter {
     println("Select an option:")
     println("1) Enter a single trade manually")
     println("2) Process batch of sample trades")
-    println("3) To Display The Stored Data in DB")
-    print("Enter your choice (1 or 2 or 3): ")
+    println("3) Process trades from the csv file ")
+    println("4) To Display The Stored Data in DB")
+    print("Enter your choice (1 , 2 ,3 or 4): ")
 
-    val tradesToProcess: List[Trade] = StdIn.readLine().trim match {
-      case "1" => List(readSingleTrade())
-      case "2" => sampleTrades
-      case "3" => printing(DatabaseConnection.getdata())
+    val tradesToProcess: Iterator[List[Trade]] = StdIn.readLine().trim match {
+      case "1" => Iterator(List(readSingleTrade()))
+      case "2" => Iterator(sampleTrades)
+      case "3" => print("Enter the CSV file Location (ex :- c:/xyz/xyz/data.csv)")
+                  val filepath = StdIn.readLine().trim.stripPrefix("\"").stripSuffix("\"")
+                  if(!Files.exists(Paths.get(filepath))){
+                    println(s"file not found in the location $filepath")
+                    Iterator.empty
+                  }else{
+                    print("Enter the chunk size [By default chunk size is 1000 press enter for default]")
+                    val chunkInput =StdIn.readLine().trim
+                    val chunkSize = if(chunkInput.isEmpty) 1000 else chunkInput.toInt
+                    CsvTradeReader.readChunks(filepath, chunkSize)
+                  }
+      case "4" => printing(Iterator(getdata()))
       starter()
       case _ => println("InValid Input  Please Try Again")
       starter()
@@ -56,18 +69,25 @@ object Starter {
   }
 
   // this is used to display the data in structured formate while get data from the db
-  def printing(list: List[Trade]): Unit = {
-    if (list.isEmpty) {
+  def printing(tradeChunks: Iterator[List[Trade]]): Iterator[List[Trade]] = {
+    val allChunks = tradeChunks.filter(_.nonEmpty).toList
+
+    if (allChunks.isEmpty) {
       println("No trades found in database.")
     } else {
-      println("-"*80)
-      println("Trade ID\t\t|Symbol\t\t|Qty\t\t|Price|\t\t\tSide|\t\tStatus")
-      println("-----------------------------------------------------------------")
-      for (t <- list) {
-        println(s"${t.tradeId}\t\t|${t.symbol}\t\t|${t.quantity}\t\t|${t.price}\t\t\t|${t.side}\t\t|${t.status}")
+      allChunks.foreach { trades =>
+        println("-" * 80)
+        println("Trade ID\t\t|Symbol\t\t|Qty\t\t|Price\t\t\t|Side\t\t|Status")
+        println("-" * 80)
+        trades.foreach { t =>
+          println(s"${t.tradeId}\t\t|${t.symbol}\t\t|${t.quantity}\t\t|${t.price}\t\t\t|${t.side}\t\t|${t.status}")
+        }
+        println("-" * 80)
       }
-      println("-"*80)
     }
+
+    allChunks.iterator
   }
+
 
 }
